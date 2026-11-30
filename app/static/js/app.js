@@ -47,7 +47,6 @@
     editingAgenda: null,
     editingCliente: null,
     editingProducto: null,
-    paginaComprobantes: 1,
     filters: { q: "", estado: "", tipo: "", zona: "", fecha_desde: "", fecha_hasta: "" },
     filtersDash: { cliente: "", estado: "", tipo: "", zona: "", fecha_desde: "", fecha_hasta: "" },
   };
@@ -62,18 +61,6 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   };
   const tipoLabel = (v) => state.meta?.tipos_documento.find((t) => t.value === v)?.label || v;
-  const tipoCorto = (v) =>
-    ({
-      factura: "Factura",
-      boleta: "Boleta",
-      nota_venta: "N. venta",
-      cotizacion: "Cotización",
-      nota_credito: "N. crédito",
-      nota_debito: "N. débito",
-      recibo_honorarios: "Honorarios",
-      guia_remision: "Guía",
-      ticket: "Ticket",
-    })[v] || tipoLabel(v);
   const estadoLabel = (v) => state.meta?.estados.find((t) => t.value === v)?.label || v;
   const agendaLabel = (v) => state.meta?.tipos_agenda.find((t) => t.value === v)?.label || v;
   const movCajaLabel = (v) =>
@@ -1569,523 +1556,38 @@
     }
   }
 
-  function docLineHtml(d) {
-    return `<div class="doc-line"><strong>${escapeHtml(tipoCorto(d.tipo))}</strong><span class="cell-muted">${escapeHtml(d.serie)}-${escapeHtml(d.numero)}</span><span class="badge compra">Egreso</span></div>`;
-  }
-
-  function clienteDocHtml(d) {
-    return `<td><span class="cell-clip" title="${escapeHtml(d.cliente_nombre)}">${escapeHtml(d.cliente_nombre)}</span>${
-      d.cliente_documento ? `<span class="cell-muted">${escapeHtml(d.cliente_documento)}</span>` : ""
-    }</td>`;
-  }
-
-  function estadoQuickHtml(d) {
-    return `<label class="estado-quick-wrap" title="Cambiar estado">
-      <span class="sr-only">Estado</span>
-      <select class="estado-quick badge ${d.estado}" data-estado-id="${d.id}" aria-label="Cambiar estado">
-        ${(state.meta?.estados || [])
-          .map((e) => `<option value="${e.value}" ${d.estado === e.value ? "selected" : ""}>${e.label}</option>`)
-          .join("")}
-      </select>
-    </label>`;
-  }
-
-  function accionesDocHtml(d) {
-    return `<td class="actions actions-wrap">
-      ${iconBtn(`data-edit="${d.id}"`, "Editar", "edit")}
-      ${iconBtn(`data-pdf="${d.id}"`, "PDF", "pdf")}
-      ${adjuntoBtnHtml(d.id, d.adjuntos, "adjuntos-doc")}
-      ${iconBtn(`data-mail="${d.id}"`, "Correo", "mail")}
-      ${iconBtn(`data-wa="${d.id}"`, "WhatsApp", "whatsapp", "btn-accent")}
-      ${iconBtn(`data-del="${d.id}"`, "Eliminar", "delete", "btn-danger")}
-    </td>`;
-  }
-
-  const POR_PAGINA_COMPROBANTES = 10;
-
-  function numerosDePagina(actual, total) {
-    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-    const marcas = new Set([1, total, actual - 1, actual, actual + 1].filter((n) => n >= 1 && n <= total));
-    const orden = [...marcas].sort((a, b) => a - b);
-    const salida = [];
-    orden.forEach((n, i) => {
-      if (i && n - orden[i - 1] > 1) salida.push(null);
-      salida.push(n);
-    });
-    return salida;
-  }
-
-  function pagerComprobantesHtml(pagina, totalPaginas) {
-    if (totalPaginas <= 1) return "";
-    const botones = numerosDePagina(pagina, totalPaginas)
-      .map((n) =>
-        n
-          ? `<button type="button" class="pager-btn ${n === pagina ? "active" : ""}" data-pagina="${n}"${n === pagina ? ' aria-current="page"' : ""}>${n}</button>`
-          : `<span class="pager-gap">…</span>`
-      )
-      .join("");
-    return `<nav class="pager" aria-label="Páginas de comprobantes">
-      <button type="button" class="pager-btn" data-pagina="${pagina - 1}" ${pagina <= 1 ? "disabled" : ""}>Anterior</button>
-      ${botones}
-      <button type="button" class="pager-btn" data-pagina="${pagina + 1}" ${pagina >= totalPaginas ? "disabled" : ""}>Siguiente</button>
-      <span class="pager-meta">Página ${pagina} de ${totalPaginas}</span>
-    </nav>`;
-  }
-
   function textoPlanoHtml(valor) {
     const texto = String(valor || "").trim();
     if (!texto) return "—";
     return escapeHtml(texto).replace(/\n/g, "<br>");
   }
 
-  function itemsListaHtml(doc) {
-    const items = (doc?.items || []).filter((it) => (it.descripcion || "").trim());
-    if (!items.length) return `<span class="doc-vacio">—</span>`;
-    const visibles = items.slice(0, 3);
-    const resto = items.length - visibles.length;
-    const filas = visibles
-      .map((it) => {
-        const desc = (it.descripcion || "").trim();
-        const precio = Number(it.precio_unitario || 0).toLocaleString("es-PE", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        });
-        const cant = Number(it.cantidad || 1);
-        const qty =
-          Math.abs(cant - 1) > 0.0001
-            ? ` × ${cant.toLocaleString("es-PE", { maximumFractionDigits: 3 })}`
-            : "";
-        return `<li><span class="doc-item-name">${escapeHtml(desc)}${escapeHtml(qty)}</span><span class="doc-item-price">S/ ${precio}</span></li>`;
-      })
-      .join("");
-    const mas = resto > 0 ? `<li class="doc-item-mas">y ${resto} más</li>` : "";
-    return `<ul class="doc-items">${filas}${mas}</ul>`;
-  }
-
-  function tablaComprobantesHtml() {
-    const rows = state.docs
-      .map((d) => {
-        const zona = (d.zona || "").trim();
-        const motivo = (d.motivo || "").trim();
-        return `<tr class="doc-row" data-ver-doc="${d.id}" tabindex="0" title="Ver detalle">
-          <td class="nowrap doc-fecha">${fmtDate(d.fecha_emision)}</td>
-          <td><span class="doc-tipo" title="${escapeHtml(tipoLabel(d.tipo))}">${escapeHtml(tipoCorto(d.tipo))}</span></td>
-          <td class="nowrap"><span class="doc-serie">${escapeHtml(d.serie)}-${escapeHtml(d.numero)}</span></td>
-          <td class="doc-cliente" title="${escapeHtml(d.cliente_nombre)}">${escapeHtml(d.cliente_nombre)}</td>
-          <td>${zona ? `<span class="doc-zona">${escapeHtml(zona)}</span>` : `<span class="doc-vacio">—</span>`}</td>
-          <td><span class="doc-motivo" title="${escapeHtml(motivo)}">${motivo ? textoPlanoHtml(motivo) : `<span class="doc-vacio">—</span>`}</span></td>
-          <td>${itemsListaHtml(d)}</td>
-          ${accionesDocHtml(d)}
-        </tr>`;
-      })
-      .join("");
-    return `<div class="table-wrap"><table class="table-docs">
-      <colgroup>
-        <col class="col-fecha"><col class="col-tipo"><col class="col-serie"><col class="col-cliente"><col class="col-zona"><col class="col-motivo"><col class="col-desc"><col class="col-act">
-      </colgroup>
-      <thead><tr>
-        <th>Fecha</th><th>Tipo</th><th>Serie-N°</th><th>Cliente</th><th>Zona</th><th>Motivo</th><th>Descripción</th><th class="col-act">Acciones</th>
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>`;
-  }
-
-  function bindDetalleAdjuntos(modal, doc) {
-    const section = $("#detalle-adjuntos", modal);
-    const grid = $("#detalle-adj-grid", modal);
-    const addInput = $("#detalle-adj-input", modal);
-    const replaceInput = $("#detalle-adj-replace", modal);
-    if (!section || !grid || !addInput || !replaceInput) return () => {};
-
-    const previews = new Map();
-    let previewGen = 0;
-    let busy = false;
-    let replaceId = null;
-
-    const setBusy = (on) => {
-      busy = on;
-      section.classList.toggle("is-busy", on);
-    };
-
-    const etiqueta = () => {
-      const n = (doc.adjuntos || []).length;
-      const label = $("#detalle-adj-label", modal);
-      if (label) label.textContent = n ? `Adjuntos · ${n}` : "Adjuntos";
-    };
-
-    const render = () => {
-      const list = doc.adjuntos || [];
-      etiqueta();
-      grid.innerHTML = list.length
-        ? list
-            .map((a) => {
-              const isImg = a.es_imagen || (a.mime || "").startsWith("image/");
-              const icon = adjuntoTipoIcono(a.mime, a.nombre, a.tipo_icono);
-              const src = previews.get(a.id);
-              return `
-          <div class="adjunto-card" data-saved-id="${a.id}">
-            <button type="button" class="adjunto-preview" data-adj-view="${a.id}" title="Ver archivo" aria-label="Ver ${escapeHtml(a.nombre)}">
-              ${
-                isImg && src
-                  ? `<img src="${src}" alt="" />`
-                  : `<span class="adjunto-icon">${icon}</span>`
-              }
-            </button>
-            <div class="adjunto-meta" title="${escapeHtml(a.nombre)}">${escapeHtml(a.nombre)}</div>
-            <div class="adjunto-actions">
-              <button type="button" class="btn btn-secondary btn-sm" data-adj-dl="${a.id}" data-adj-name="${escapeHtml(a.nombre)}">Descargar</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-adj-replace="${a.id}">Cambiar</button>
-              <button type="button" class="btn btn-danger btn-sm" data-adj-del-saved="${a.id}" title="Eliminar" aria-label="Eliminar">×</button>
-            </div>
-          </div>`;
-            })
-            .join("")
-        : `<div class="adjuntos-empty">Sin archivos adjuntos. Puedes agregar PDF, imágenes, Word o Excel.</div>`;
-    };
-
-    const apply = (list) => {
-      doc.adjuntos = list || [];
-      const vivo = (state.docs || []).find((item) => String(item.id) === String(doc.id));
-      if (vivo && vivo !== doc) vivo.adjuntos = doc.adjuntos;
-      render();
-      loadPreviews();
-    };
-
-    const loadPreviews = async () => {
-      const gen = ++previewGen;
-      await Promise.all(
-        (doc.adjuntos || []).map(async (a) => {
-          if (!(a.es_imagen || (a.mime || "").startsWith("image/"))) return;
-          if (previews.has(a.id)) return;
-          try {
-            const blob = await API.downloadAdjunto(a.id);
-            if (gen !== previewGen) return;
-            previews.set(a.id, URL.createObjectURL(blob));
-          } catch (_) {
-            /* la miniatura es opcional */
-          }
-        })
-      );
-      if (gen === previewGen) render();
-    };
-
-    const recargar = async () => {
-      apply(await API.listAdjuntosComprobante(doc.id));
-    };
-
-    addInput.addEventListener("change", async () => {
-      const files = [...(addInput.files || [])];
-      addInput.value = "";
-      if (!files.length || busy) return;
-      setBusy(true);
-      try {
-        const saved = await API.uploadAdjuntosComprobante(doc.id, files);
-        apply(saved.adjuntos || []);
-        toast(files.length === 1 ? "Archivo agregado" : `${files.length} archivos agregados`);
-      } catch (ex) {
-        try {
-          await recargar();
-        } catch (_) {
-          /* el aviso de abajo explica el fallo */
-        }
-        toast(ex.message);
-      } finally {
-        setBusy(false);
-      }
-    });
-
-    replaceInput.addEventListener("change", async () => {
-      const file = replaceInput.files?.[0];
-      const id = replaceId;
-      replaceInput.value = "";
-      replaceId = null;
-      if (!file || !id || busy) return;
-      setBusy(true);
-      try {
-        const updated = await API.replaceAdjunto(id, file);
-        const previa = previews.get(updated.id);
-        if (previa) URL.revokeObjectURL(previa);
-        previews.delete(updated.id);
-        const next = (doc.adjuntos || []).map((a) => (Number(a.id) === Number(updated.id) ? updated : a));
-        apply(next);
-        toast("Archivo actualizado");
-      } catch (ex) {
-        toast(ex.message);
-      } finally {
-        setBusy(false);
-      }
-    });
-
-    grid.addEventListener("click", async (e) => {
-      if (busy) return;
-      const viewBtn = e.target.closest("[data-adj-view]");
-      const dlBtn = e.target.closest("[data-adj-dl]");
-      const delBtn = e.target.closest("[data-adj-del-saved]");
-      const cambiarBtn = e.target.closest("[data-adj-replace]");
-      if (cambiarBtn) {
-        replaceId = Number(cambiarBtn.dataset.adjReplace);
-        replaceInput.click();
-        return;
-      }
-      if (viewBtn) {
-        try {
-          const blob = await API.downloadAdjunto(viewBtn.dataset.adjView);
-          await openAdjunto(blob);
-        } catch (ex) {
-          toast(ex.message);
-        }
-        return;
-      }
-      if (dlBtn) {
-        try {
-          const blob = await API.downloadAdjunto(dlBtn.dataset.adjDl);
-          downloadBlob(blob, dlBtn.dataset.adjName || "adjunto");
-        } catch (ex) {
-          toast(ex.message);
-        }
-        return;
-      }
-      if (delBtn) {
-        const id = Number(delBtn.dataset.adjDelSaved);
-        if (!confirm("¿Eliminar este archivo?")) return;
-        setBusy(true);
-        try {
-          await API.deleteAdjunto(id);
-          const previa = previews.get(id);
-          if (previa) URL.revokeObjectURL(previa);
-          previews.delete(id);
-          apply((doc.adjuntos || []).filter((a) => Number(a.id) !== id));
-          toast("Adjunto eliminado");
-        } catch (ex) {
-          toast(ex.message);
-        } finally {
-          setBusy(false);
-        }
-      }
-    });
-
-    render();
-    loadPreviews();
-    return () => {
-      previewGen += 1;
-      previews.forEach((url) => URL.revokeObjectURL(url));
-      previews.clear();
-    };
-  }
-
-  function openDetalleComprobante(id) {
-    const d = (state.docs || []).find((item) => String(item.id) === String(id));
-    if (!d) return;
-    let modal = $("#modal-detalle");
-    if (!modal) {
-      modal = document.createElement("div");
-      modal.id = "modal-detalle";
-      modal.className = "modal-backdrop";
-      document.body.appendChild(modal);
-    }
-    modal._disposeAdjuntos?.();
-    const items = d.items || [];
-    const filas = items.length
-      ? items
-          .map(
-            (it) => `<tr>
-              <td>${textoPlanoHtml(it.descripcion)}</td>
-              <td class="nowrap">${Number(it.cantidad || 0).toLocaleString("es-PE")}</td>
-              <td class="nowrap">${money(it.precio_unitario)}</td>
-              <td class="nowrap">${money(it.subtotal)}</td>
-            </tr>`
-          )
-          .join("")
-      : `<tr><td colspan="4">Sin ítems</td></tr>`;
-    modal.classList.add("open");
-    modal.innerHTML = `
-      <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="detalle-titulo">
-        <div class="modal-head">
-          <h2 id="detalle-titulo">${escapeHtml(tipoLabel(d.tipo))} ${escapeHtml(d.serie)}-${escapeHtml(d.numero)}</h2>
-          <button class="btn btn-ghost btn-sm" type="button" id="cerrar-detalle">Cerrar</button>
-        </div>
-        <div class="detalle-acciones">
-          <button class="btn btn-secondary btn-sm" type="button" id="detalle-edit">Editar</button>
-          <button class="btn btn-secondary btn-sm" type="button" id="detalle-pdf">PDF</button>
-          <button class="btn btn-secondary btn-sm" type="button" id="detalle-mail">Correo</button>
-          <button class="btn btn-accent btn-sm" type="button" id="detalle-wa">WhatsApp</button>
-          <button class="btn btn-danger btn-sm" type="button" id="detalle-del">Eliminar</button>
-        </div>
-        <div class="detalle-grid">
-          <div><span class="detalle-k">Fecha</span>${fmtDate(d.fecha_emision)}</div>
-          <div><span class="detalle-k">Vencimiento</span>${d.fecha_vencimiento ? fmtDate(d.fecha_vencimiento) : "—"}</div>
-          <div><span class="detalle-k">Cliente</span>${escapeHtml(d.cliente_nombre)}</div>
-          <div><span class="detalle-k">RUC / DNI</span>${escapeHtml(d.cliente_documento || "—")}</div>
-          <div><span class="detalle-k">Zona</span>${textoPlanoHtml(d.zona)}</div>
-          <div><span class="detalle-k">Motivo</span>${textoPlanoHtml(d.motivo)}</div>
-          <div>
-            <span class="detalle-k">Estado</span>
-            <select class="estado-quick badge ${d.estado}" id="detalle-estado" aria-label="Cambiar estado">
-              ${(state.meta?.estados || [])
-                .map((e) => `<option value="${e.value}" ${d.estado === e.value ? "selected" : ""}>${e.label}</option>`)
-                .join("")}
-            </select>
-          </div>
-          <div><span class="detalle-k">Movimiento</span><span class="badge compra">Egreso</span></div>
-          <div class="full"><span class="detalle-k">Observaciones</span>${textoPlanoHtml(d.observaciones)}</div>
-        </div>
-        <section class="detalle-adjuntos" id="detalle-adjuntos">
-          <div class="detalle-adjuntos-head">
-            <span class="detalle-k" id="detalle-adj-label">Adjuntos</span>
-            <label class="btn btn-secondary btn-sm adjuntos-pick">
-              ＋ Agregar
-              <input type="file" id="detalle-adj-input" multiple accept="${ADJ_ACCEPT}" hidden />
-            </label>
-          </div>
-          <div class="adjuntos-grid" id="detalle-adj-grid"></div>
-          <input type="file" id="detalle-adj-replace" accept="${ADJ_ACCEPT}" hidden />
-          <small class="field-hint">PDF, imágenes, Word o Excel · máx. 8 MB c/u · hasta 12 archivos</small>
-        </section>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Descripción</th><th>Cantidad</th><th>P. unitario</th><th>Subtotal</th></tr></thead>
-            <tbody>${filas}</tbody>
-          </table>
-        </div>
-        <div class="detalle-totales">
-          <span>Subtotal <strong>${money(d.subtotal)}</strong></span>
-          <span>IGV <strong>${money(d.igv)}</strong></span>
-          <span>Total <strong>${money(d.total)}</strong></span>
-        </div>
-      </div>`;
-    const cerrar = () => {
-      modal._disposeAdjuntos?.();
-      modal._disposeAdjuntos = null;
-      modal.classList.remove("open");
-      document.removeEventListener("keydown", onKey);
-    };
-    const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      const share = $("#modal-share");
-      if (share?.classList.contains("open")) {
-        share.classList.remove("open");
-        return;
-      }
-      const adjuntos = $("#modal-adjuntos");
-      if (adjuntos?.classList.contains("open")) {
-        adjuntos.classList.remove("open");
-        return;
-      }
-      cerrar();
-    };
-    document.addEventListener("keydown", onKey);
-    modal.onclick = (e) => {
-      if (e.target === modal) cerrar();
-    };
-    $("#cerrar-detalle").onclick = cerrar;
-    $("#detalle-edit").onclick = () => {
-      cerrar();
-      navigate("nuevo", `id=${d.id}`);
-    };
-    $("#detalle-pdf").onclick = async () => {
-      try {
-        const blob = await API.pdfComprobante(d.id);
-        downloadBlob(blob, `comprobante-${d.id}.pdf`);
-      } catch (ex) {
-        toast(ex.message);
-      }
-    };
-    $("#detalle-mail").onclick = () => openShareModal(d.id, "mail");
-    $("#detalle-wa").onclick = () => openShareModal(d.id, "wa");
-    modal._disposeAdjuntos = bindDetalleAdjuntos(modal, d);
-    $("#detalle-del").onclick = async () => {
-      if (!confirm("¿Eliminar este comprobante?")) return;
-      try {
-        await API.deleteComprobante(d.id);
-        cerrar();
-        toast("Eliminado");
-        renderApp();
-      } catch (ex) {
-        toast(ex.message);
-      }
-    };
-    $("#detalle-estado").addEventListener("change", async (e) => {
-      const estado = e.target.value;
-      e.target.disabled = true;
-      try {
-        await API.cambiarEstado(d.id, estado);
-        toast(`Estado: ${estadoLabel(estado)}`);
-        cerrar();
-        await renderApp();
-        openDetalleComprobante(d.id);
-      } catch (ex) {
-        e.target.value = d.estado;
-        toast(ex.message || "No se pudo cambiar el estado");
-      } finally {
-        e.target.disabled = false;
-      }
-    });
-  }
-
-  function resumenComprobantesHtml(resumen, mostrados, pagina, porPagina) {
-    const cantidad = Number(resumen?.cantidad || 0);
-    const vigente = Number(resumen?.cantidad_vigente || 0);
-    const desde = cantidad ? (pagina - 1) * porPagina + 1 : 0;
-    const hasta = cantidad ? (pagina - 1) * porPagina + mostrados : 0;
-    const corte = cantidad ? `${desde}–${hasta} de ${cantidad}` : "Sin comprobantes";
-    const notaTotal =
-      cantidad === vigente
-        ? "Sin anulados en este filtro"
-        : `${vigente} no anulados · ${money(resumen?.total_vigente || 0)}`;
-    const porEstado = (resumen?.por_estado || []).filter((item) => !["emitido", "pagado"].includes(item.estado));
-    return `
-      <div class="grid-stats">
-        <div class="stat"><label>Cantidad</label><strong>${cantidad}</strong><span class="stat-meta">${corte}</span></div>
-        <div class="stat warn"><label>Total</label><strong>${money(resumen?.total || 0)}</strong><span class="stat-meta">${notaTotal}</span></div>
-      </div>
-      ${
-        porEstado.length
-          ? `<div class="grid-stats">
-              ${porEstado
-                .map(
-                  (item) => `<div class="stat">
-                    <label>${escapeHtml(item.etiqueta)}</label>
-                    <strong>${money(item.total)}</strong>
-                    <span class="stat-meta">${item.cantidad} ${Number(item.cantidad) === 1 ? "comprobante" : "comprobantes"}</span>
-                  </div>`
-                )
-                .join("")}
-            </div>`
-          : ""
-      }`;
-  }
-
   async function viewComprobantes() {
     const zonas = ["Salaverry", "Cerro de Pasco", "Chaparril", "El Ingenio", "Otros"];
-    const porPagina = POR_PAGINA_COMPROBANTES;
-    const params = { limit: porPagina, offset: Math.max(0, (state.paginaComprobantes - 1) * porPagina) };
+    const params = {};
     if (state.filters.q) params.q = state.filters.q;
     if (state.filters.estado) params.estado = state.filters.estado;
     if (state.filters.tipo) params.tipo = state.filters.tipo;
     if (state.filters.zona) params.zona = state.filters.zona;
     if (state.filters.fecha_desde) params.fecha_desde = state.filters.fecha_desde;
     if (state.filters.fecha_hasta) params.fecha_hasta = state.filters.fecha_hasta;
-    const resumenParams = { ...params };
-    delete resumenParams.limit;
-    delete resumenParams.offset;
-    const [docs, resumen] = await Promise.all([
-      API.listComprobantes(params),
-      API.resumenComprobantes(resumenParams),
-    ]);
-    const totalPaginas = Math.max(1, Math.ceil(Number(resumen?.cantidad || 0) / porPagina));
-    if (state.paginaComprobantes > totalPaginas) {
-      state.paginaComprobantes = totalPaginas;
-      return viewComprobantes();
+    // Todos en una sola lista: el API entrega hasta 500 por pedido, así que se piden por tramos
+    const docs = [];
+    const vistos = new Set();
+    for (let offset = 0; ; offset += 500) {
+      const lote = await API.listComprobantes({ ...params, limit: 500, offset });
+      const nuevos = lote.filter((d) => !vistos.has(d.id)); // por si se crea uno entre tramos
+      nuevos.forEach((d) => vistos.add(d.id));
+      docs.push(...nuevos);
+      if (lote.length < 500 || !nuevos.length) break;
     }
     state.docs = docs;
-    state.resumenComprobantes = resumen;
-    const pagina = state.paginaComprobantes;
 
     return `
       <div class="page-head">
         <div>
           <h1>Comprobantes</h1>
-          <p>Diez comprobantes por página. Clic en una fila para ver el detalle.</p>
+          <p>Facturas, boletas, notas de venta y más, según legislación peruana.</p>
         </div>
         <div style="display:flex;gap:.5rem;flex-wrap:wrap">
           <button class="btn btn-secondary" id="btn-reporte-comp">🖨 Imprimir reporte</button>
@@ -2118,16 +1620,55 @@
         <button class="btn btn-secondary" id="btn-filtrar">Filtrar</button>
         <button class="btn btn-ghost" id="btn-limpiar-filtros">Limpiar</button>
       </div>
-      ${resumenComprobantesHtml(resumen, state.docs.length, pagina, porPagina)}
-      <div class="panel panel-tabs" style="padding:0;overflow:hidden">
-        <div id="panel-comp">
+      <div class="panel" style="padding:0;overflow:hidden">
         ${
           state.docs.length
-            ? tablaComprobantesHtml()
+            ? `<div class="table-wrap"><table class="table-fit">
+              <colgroup>
+                <col class="c-doc"><col class="c-cli"><col class="c-zona"><col class="c-mot"><col class="c-desc"><col class="c-fecha"><col class="c-total"><col class="c-estado"><col class="c-act">
+              </colgroup>
+              <thead><tr>
+                <th>Documento</th><th>Cliente</th><th>Zona</th><th>Motivo</th><th>Descripción</th><th>Fecha</th><th>Total</th><th>Estado</th><th class="col-actions">Acciones</th>
+              </tr></thead>
+              <tbody>
+              ${state.docs
+                .map((d) => {
+                  const desc = itemsDescripcion(d);
+                  return `<tr>
+                  <td><span class="clip-lines" title="${escapeHtml(`${tipoLabel(d.tipo)} ${d.serie}-${d.numero}`)}"><strong>${escapeHtml(tipoLabel(d.tipo))}</strong><br><span style="color:var(--muted)">${escapeHtml(d.serie)}-${escapeHtml(d.numero)}</span></span><br><span class="badge compra">Egreso</span></td>
+                  <td><span class="clip-lines" title="${escapeHtml(d.cliente_nombre)}">${escapeHtml(d.cliente_nombre)}</span><span class="cell-clip" style="color:var(--muted);font-size:.8rem">${escapeHtml(d.cliente_documento || "")}</span></td>
+                  <td><span class="cell-clip" title="${escapeHtml(d.zona || "")}">${escapeHtml(d.zona || "—")}</span></td>
+                  <td><span class="cell-clip" title="${escapeHtml(d.motivo || "")}">${escapeHtml(d.motivo || "—")}</span></td>
+                  <td><span class="cell-clip" title="${escapeHtml(desc)}">${escapeHtml(desc || "—")}</span></td>
+                  <td>${fmtDate(d.fecha_emision)}</td>
+                  <td>${money(d.total)}</td>
+                  <td>
+                    <label class="estado-quick-wrap" title="Cambiar estado">
+                      <span class="sr-only">Estado</span>
+                      <select class="estado-quick badge ${d.estado}" data-estado-id="${d.id}" aria-label="Cambiar estado">
+                        ${(state.meta?.estados || [])
+                          .map(
+                            (e) =>
+                              `<option value="${e.value}" ${d.estado === e.value ? "selected" : ""}>${e.label}</option>`
+                          )
+                          .join("")}
+                      </select>
+                    </label>
+                  </td>
+                  <td class="actions actions-wrap">
+                    ${iconBtn(`data-edit="${d.id}"`, "Editar", "edit")}
+                    ${iconBtn(`data-pdf="${d.id}"`, "PDF", "pdf")}
+                    ${adjuntoBtnHtml(d.id, d.adjuntos, "adjuntos-doc")}
+                    ${iconBtn(`data-mail="${d.id}"`, "Correo", "mail")}
+                    ${iconBtn(`data-wa="${d.id}"`, "WhatsApp", "whatsapp", "btn-accent")}
+                    ${iconBtn(`data-del="${d.id}"`, "Eliminar", "delete", "btn-danger")}
+                  </td>
+                </tr>`;
+                })
+                .join("")}
+              </tbody></table></div>`
             : `<div class="empty"><strong>No hay comprobantes</strong>Registra facturas, boletas u otros documentos.</div>`
         }
-        ${pagerComprobantesHtml(pagina, totalPaginas)}
-        </div>
       </div>
       <div class="modal-backdrop" id="modal-share"></div>`;
   }
@@ -4091,7 +3632,7 @@
       modal.id = "modal-share";
       document.body.appendChild(modal);
     }
-    modal.classList.add("open", "modal-stack");
+    modal.classList.add("open");
     modal.innerHTML = `
       <div class="modal">
         <div class="modal-head"><h2>${mode === "mail" ? "Enviar por correo" : "Compartir por WhatsApp"}</h2><button class="btn btn-ghost btn-sm" id="x">Cerrar</button></div>
@@ -4261,22 +3802,15 @@
         state.filters.zona = $("#f-zona")?.value || "";
         state.filters.fecha_desde = $("#f-desde")?.value || "";
         state.filters.fecha_hasta = $("#f-hasta")?.value || "";
-        state.paginaComprobantes = 1;
+        // Sin esto, el ?estado= del enlace de un recordatorio volvía a aplicarse en cada pintada
+        if (location.hash.includes("?")) history.replaceState(null, "", "#/comprobantes");
         renderApp();
       });
       $("#btn-limpiar-filtros")?.addEventListener("click", () => {
         state.filters = { q: "", estado: "", tipo: "", zona: "", fecha_desde: "", fecha_hasta: "" };
-        state.paginaComprobantes = 1;
+        if (location.hash.includes("?")) history.replaceState(null, "", "#/comprobantes");
         renderApp();
       });
-      $$("[data-pagina]").forEach((b) =>
-        b.addEventListener("click", () => {
-          const n = Number(b.dataset.pagina);
-          if (!n || n === state.paginaComprobantes || b.disabled) return;
-          state.paginaComprobantes = n;
-          renderApp();
-        })
-      );
       $("#btn-reporte-comp")?.addEventListener("click", async () => {
         try {
           const blob = await API.reporteComprobantes({ ...state.filters });
@@ -4295,22 +3829,14 @@
           toast(ex.message);
         }
       });
-      $$("[data-ver-doc]").forEach((row) => {
-        const abrir = () => openDetalleComprobante(row.dataset.verDoc);
-        row.addEventListener("click", (e) => {
-          if (e.target.closest("button, a, select, input, label")) return;
-          abrir();
-        });
-        row.addEventListener("keydown", (e) => {
-          if (e.target !== row) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            abrir();
-          }
-        });
-      });
       $$("[data-edit]").forEach((b) =>
-        b.addEventListener("click", () => navigate("nuevo", `id=${b.dataset.edit}`))
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const id = b.getAttribute("data-edit");
+          if (!id) return;
+          navigate("nuevo", `id=${id}`);
+        })
       );
       $$("[data-del]").forEach((b) =>
         b.addEventListener("click", async () => {
@@ -4355,7 +3881,6 @@
             sel.classList.remove("emitido", "pagado", "no_pagado", "anulado");
             sel.classList.add(estado);
             toast(`Estado: ${estadoLabel(estado)}`);
-            renderApp();
           } catch (ex) {
             if (prev) sel.value = prev;
             toast(ex.message || "No se pudo cambiar el estado");
