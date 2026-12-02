@@ -11,9 +11,10 @@ from fastapi.responses import Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import Caja, Comprobante, ComprobanteItem, EstadoComprobante, Usuario
+from app.permisos import requiere
 from app.schemas import (
     AdjuntoOut,
     ComprobanteCreate,
@@ -39,7 +40,7 @@ from app.services.email_service import enviar_correo
 from app.services.excel_service import generar_excel_reporte_comprobantes
 from app.services.pdf_service import generar_pdf_comprobante, generar_pdf_reporte_comprobantes
 
-router = APIRouter(prefix="/api/comprobantes", tags=["comprobantes"])
+router = APIRouter(prefix="/api/comprobantes", tags=["comprobantes"], dependencies=[Depends(requiere("comprobantes"))])
 
 _NOMBRES_MES = (
     "",
@@ -91,7 +92,7 @@ def _aplicar_items(doc: Comprobante, payload_items, tipo) -> None:
 
 @router.get("", response_model=list[ComprobanteOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     estado: str | None = None,
     tipo: str | None = None,
@@ -213,7 +214,7 @@ def _filtrar_comprobantes(
 
 @router.get("/resumen", response_model=ComprobanteResumenOut)
 def resumen(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     estado: str | None = None,
     tipo: str | None = None,
@@ -322,7 +323,7 @@ def resumen(
 
 @router.get("/reporte")
 def reporte_pdf(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     estado: str | None = None,
     tipo: str | None = None,
@@ -373,7 +374,7 @@ def reporte_pdf(
 
 @router.get("/reporte-excel")
 def reporte_excel(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     estado: str | None = None,
     tipo: str | None = None,
@@ -408,7 +409,7 @@ def reporte_excel(
 @router.post("", response_model=ComprobanteOut, status_code=201)
 def crear(
     payload: ComprobanteCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     cliente = upsert_cliente(
@@ -450,7 +451,7 @@ def crear(
 @router.get("/{comprobante_id}", response_model=ComprobanteOut)
 def obtener(
     comprobante_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     return _doc_out(db, _get_owned(db, user, comprobante_id))
@@ -460,7 +461,7 @@ def obtener(
 def actualizar(
     comprobante_id: int,
     payload: ComprobanteUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     doc = _get_owned(db, user, comprobante_id)
@@ -491,7 +492,7 @@ def actualizar(
 @router.patch("/{comprobante_id}/estado", response_model=ComprobanteOut)
 def cambiar_estado(
     comprobante_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     estado: str = Query(..., description="emitido|pagado|no_pagado|anulado"),
 ):
@@ -514,7 +515,7 @@ def cambiar_estado(
 @router.post("/{comprobante_id}/adjuntos", response_model=ComprobanteOut)
 async def subir_adjuntos(
     comprobante_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     archivos: list[UploadFile] = File(...),
 ):
@@ -536,7 +537,7 @@ async def subir_adjuntos(
 @router.get("/{comprobante_id}/adjuntos", response_model=list[AdjuntoOut])
 def listar_adjuntos_comprobante(
     comprobante_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     _get_owned(db, user, comprobante_id)
@@ -546,7 +547,7 @@ def listar_adjuntos_comprobante(
 @router.delete("/{comprobante_id}")
 def eliminar(
     comprobante_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     doc = _get_owned(db, user, comprobante_id)
@@ -560,7 +561,7 @@ def eliminar(
 @router.get("/{comprobante_id}/pdf")
 def descargar_pdf(
     comprobante_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     doc = _get_owned(db, user, comprobante_id)
@@ -577,7 +578,7 @@ def descargar_pdf(
 async def compartir_correo(
     comprobante_id: int,
     payload: EmailShareIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     doc = _get_owned(db, user, comprobante_id)
@@ -609,7 +610,7 @@ async def compartir_correo(
 @router.get("/{comprobante_id}/whatsapp", response_model=WhatsAppShareOut)
 def compartir_whatsapp(
     comprobante_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     telefono: str | None = None,
 ):

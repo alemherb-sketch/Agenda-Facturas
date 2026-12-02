@@ -4,9 +4,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.auth import get_current_user
 from app.models import Usuario
+from app.permisos import requiere
 from app.services.sunat_service import consultar_documento
 
-router = APIRouter(prefix="/api/consulta", tags=["consulta"])
+# La consulta de RUC/DNI la usan los formularios de comprobantes, clientes y teléfonos
+router = APIRouter(
+    prefix="/api/consulta",
+    tags=["consulta"],
+    dependencies=[Depends(requiere("comprobantes", "clientes", "contactos"))],
+)
 
 
 @router.get("/documento")

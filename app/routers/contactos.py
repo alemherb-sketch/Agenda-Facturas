@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import Contacto, Usuario
+from app.permisos import requiere
 from app.schemas import (
     AdjuntoOut,
     ClienteOut,
@@ -24,7 +25,7 @@ from app.services.adjuntos import (
 )
 from app.services.catalogo import upsert_cliente
 
-router = APIRouter(prefix="/api/contactos", tags=["contactos"])
+router = APIRouter(prefix="/api/contactos", tags=["contactos"], dependencies=[Depends(requiere("contactos"))])
 
 
 def _norm_tel(value: str | None) -> str | None:
@@ -91,7 +92,7 @@ def _find_by_phone(db: Session, user_id: int, telefono: str | None) -> Contacto 
 
 @router.get("", response_model=list[ContactoOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     q: str | None = None,
     limit: int = Query(300, le=500),
@@ -120,7 +121,7 @@ def listar(
 @router.post("", response_model=ContactoOut, status_code=201)
 def crear(
     payload: ContactoCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     nombre = payload.nombre.strip()
@@ -157,7 +158,7 @@ def crear(
 @router.post("/importar", response_model=ContactoImportOut)
 def importar(
     payload: ContactoImportIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     creados = 0
@@ -248,7 +249,7 @@ def importar(
 def actualizar(
     contacto_id: int,
     payload: ContactoUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     contacto = _get_owned(db, user, contacto_id)
@@ -272,7 +273,7 @@ def actualizar(
 @router.post("/{contacto_id}/adjuntos", response_model=ContactoOut)
 async def subir_adjuntos(
     contacto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     archivos: list[UploadFile] = File(...),
 ):
@@ -294,7 +295,7 @@ async def subir_adjuntos(
 @router.get("/{contacto_id}/adjuntos", response_model=list[AdjuntoOut])
 def listar_adjuntos_contacto(
     contacto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     _get_owned(db, user, contacto_id)
@@ -304,7 +305,7 @@ def listar_adjuntos_contacto(
 @router.delete("/{contacto_id}")
 def eliminar(
     contacto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     contacto = _get_owned(db, user, contacto_id)
@@ -316,7 +317,7 @@ def eliminar(
 @router.post("/{contacto_id}/a-cliente", response_model=ClienteOut)
 def convertir_a_cliente(
     contacto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     contacto = _get_owned(db, user, contacto_id)

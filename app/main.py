@@ -27,6 +27,7 @@ from app.routers import (
     plan_trabajo,
     productos,
     reportes,
+    usuarios,
 )
 from app.services.adjuntos import migrar_adjuntos_legados
 from app.services.caja_comprobante import desvincular_comprobantes_de_cajas
@@ -73,6 +74,7 @@ app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
 app.add_middleware(panel_erpgest.MiddlewareSuspension)
 app.include_router(panel_erpgest.router)
 app.include_router(auth_router.router)
+app.include_router(usuarios.router)
 app.include_router(comprobantes.router)
 app.include_router(agenda.router)
 app.include_router(dashboard.router)

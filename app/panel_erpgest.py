@@ -6,8 +6,10 @@ conector_erpgest.py (copiado tal cual de ERPGEST) y las cumple con las reglas de
 Agenda Facturas. Sin ERPGEST_CONECTOR_SISTEMA y ERPGEST_CONECTOR_LLAVE en el
 entorno el conector no existe (404) y la suspension no se consulta.
 
-Aqui cada usuario se registra solo y es su propia cuenta: el limite de usuarios
-frena el registro publico y las reactivaciones; no hay administradores.
+Aqui cada usuario se registra solo y es su propia cuenta (el titular), y cada titular
+puede crear desde el menu Usuarios otros que trabajan con sus datos: el limite de
+usuarios frena el registro publico, las altas de ese menu y las reactivaciones, y
+cuenta a todos por igual. No se informan administradores.
 """
 import json
 from datetime import datetime, timedelta, timezone
@@ -110,10 +112,17 @@ def _estado(db, datos, sistema):
 
 def _usuarios(db, datos, sistema):
     ultimos = dict(db.query(PanelIngreso.usuario_id, PanelIngreso.ultimo).all())
+    titulares = {u.id: u.razon_social or u.nombre for u in db.query(Usuario).filter(Usuario.cuenta_id.is_(None))}
+
+    def rol(u):
+        if u.cuenta_id is not None:  # un usuario creado por el titular desde el menu Usuarios
+            return f"Usuario de {titulares.get(u.cuenta_id) or 'otra cuenta'}"
+        return u.razon_social or (f"RUC {u.ruc_empresa}" if u.ruc_empresa else None)
+
     usuarios = db.query(Usuario).order_by(Usuario.activo.desc(), Usuario.email)
     lista = [{
         "id": str(u.id), "usuario": u.email, "nombre": u.nombre or u.email, "email": u.email,
-        "rol": u.razon_social or (f"RUC {u.ruc_empresa}" if u.ruc_empresa else None), "administrador": False,
+        "rol": rol(u), "administrador": False,
         "activo": bool(u.activo), "ultimo_ingreso": _iso(ultimos.get(u.id)), "creado": _iso(u.creado_en),
     } for u in usuarios.limit(MAXIMO_USUARIOS)]
     return _json({"total": usuarios.count(), "usuarios": lista})

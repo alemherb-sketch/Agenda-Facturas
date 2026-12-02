@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import Mantenimiento, MantenimientoRepuesto, Usuario
+from app.permisos import requiere
 from app.schemas import MantenimientoIn, MantenimientoOut
 from app.services.mantenimiento_planes import (
     EQUIPOS_POR_ID,
@@ -22,7 +23,7 @@ from app.services.mantenimiento_planes import (
     proximo,
 )
 
-router = APIRouter(prefix="/api/mantenimientos", tags=["mantenimientos"])
+router = APIRouter(prefix="/api/mantenimientos", tags=["mantenimientos"], dependencies=[Depends(requiere("mantenimientos"))])
 
 _DECIMO = Decimal("0.1")
 _CENTESIMO = Decimal("0.01")
@@ -149,13 +150,13 @@ def _apply_filters(
 
 
 @router.get("/equipos")
-def listar_equipos(user: Annotated[Usuario, Depends(get_current_user)]):
+def listar_equipos(user: Annotated[Usuario, Depends(get_cuenta)]):
     return catalogo_publico()
 
 
 @router.get("/resumen")
 def resumen(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     """Por equipo: cuántos mantenimientos hay, el último registrado y el PM que sigue en su ciclo."""
@@ -191,7 +192,7 @@ def resumen(
 
 @router.get("", response_model=list[MantenimientoOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     equipo: str | None = None,
     pm: str | None = None,
@@ -215,7 +216,7 @@ def listar(
 @router.get("/{mant_id}", response_model=MantenimientoOut)
 def obtener(
     mant_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     return _out(_get_owned(db, user, mant_id))
@@ -224,7 +225,7 @@ def obtener(
 @router.post("", response_model=MantenimientoOut, status_code=201)
 def crear(
     payload: MantenimientoIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mant = Mantenimiento(usuario_id=user.id)
@@ -239,7 +240,7 @@ def crear(
 def actualizar(
     mant_id: int,
     payload: MantenimientoIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mant = _get_owned(db, user, mant_id)
@@ -252,7 +253,7 @@ def actualizar(
 @router.delete("/{mant_id}")
 def eliminar(
     mant_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mant = _get_owned(db, user, mant_id)

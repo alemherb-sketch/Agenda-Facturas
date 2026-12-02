@@ -57,6 +57,15 @@ def ensure_schema() -> None:
                     conn.exec_driver_sql(
                         "ALTER TABLE usuarios ADD COLUMN notificar_email BOOLEAN DEFAULT 1"
                     )
+                if "cuenta_id" not in usuarios_cols:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE usuarios ADD COLUMN cuenta_id INTEGER REFERENCES usuarios(id) ON DELETE CASCADE"
+                    )
+                if "permisos" not in usuarios_cols:
+                    conn.exec_driver_sql("ALTER TABLE usuarios ADD COLUMN permisos TEXT")
+                if "sesiones_desde" not in usuarios_cols:
+                    conn.exec_driver_sql("ALTER TABLE usuarios ADD COLUMN sesiones_desde DATETIME")
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_usuarios_cuenta_id ON usuarios(cuenta_id)")
 
             item_cols = {
                 row[1] for row in conn.exec_driver_sql("PRAGMA table_info(comprobante_items)").fetchall()
@@ -174,6 +183,12 @@ def ensure_schema() -> None:
             conn.exec_driver_sql(
                 "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS notificar_email BOOLEAN DEFAULT TRUE"
             )
+            conn.exec_driver_sql(
+                "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cuenta_id INTEGER REFERENCES usuarios(id) ON DELETE CASCADE"
+            )
+            conn.exec_driver_sql("ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS permisos TEXT")
+            conn.exec_driver_sql("ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS sesiones_desde TIMESTAMP")
+            conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_usuarios_cuenta_id ON usuarios(cuenta_id)")
             conn.exec_driver_sql(
                 "ALTER TABLE comprobante_items ADD COLUMN IF NOT EXISTS aplica_igv BOOLEAN DEFAULT TRUE"
             )

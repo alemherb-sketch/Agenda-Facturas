@@ -10,15 +10,16 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import ReporteOperativo, Usuario
+from app.permisos import requiere
 from app.schemas import ReporteIn, ReporteOut, ReporteUpdate
 from app.services.reportes_datos import faltantes, limpiar_datos, resumen
 from app.services.reportes_formatos import FORMATOS_POR_ID, formatos_publicos, numero_display
 from app.services.reportes_pdf import generar_pdf_reporte
 
-router = APIRouter(prefix="/api/reportes", tags=["reportes"])
+router = APIRouter(prefix="/api/reportes", tags=["reportes"], dependencies=[Depends(requiere("reportes"))])
 
 
 def _formato(formato_id: str) -> dict:
@@ -112,13 +113,13 @@ def _guardar(db: Session, rep: ReporteOperativo) -> None:
 
 
 @router.get("/formatos")
-def listar_formatos(user: Annotated[Usuario, Depends(get_current_user)]):
+def listar_formatos(user: Annotated[Usuario, Depends(get_cuenta)]):
     return formatos_publicos()
 
 
 @router.get("/conteo")
 def conteo(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     rows = (
@@ -133,7 +134,7 @@ def conteo(
 @router.get("/siguiente")
 def siguiente_numero(
     formato: str,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     fmt = _formato(formato)
@@ -144,7 +145,7 @@ def siguiente_numero(
 @router.get("/ultimo", response_model=ReporteOut | None)
 def ultimo(
     formato: str,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     _formato(formato)
@@ -159,7 +160,7 @@ def ultimo(
 
 @router.get("", response_model=list[ReporteOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     formato: str | None = None,
     q: str | None = None,
@@ -195,7 +196,7 @@ def listar(
 @router.get("/{reporte_id}", response_model=ReporteOut)
 def obtener(
     reporte_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     return _out(_get_owned(db, user, reporte_id))
@@ -204,7 +205,7 @@ def obtener(
 @router.post("", response_model=ReporteOut, status_code=201)
 def crear(
     payload: ReporteIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     formato = _formato(payload.formato)
@@ -221,7 +222,7 @@ def crear(
 def actualizar(
     reporte_id: int,
     payload: ReporteUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     rep = _get_owned(db, user, reporte_id)
@@ -238,7 +239,7 @@ def actualizar(
 @router.post("/{reporte_id}/duplicar", response_model=ReporteOut, status_code=201)
 def duplicar(
     reporte_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     original = _get_owned(db, user, reporte_id)
@@ -257,7 +258,7 @@ def duplicar(
 @router.get("/{reporte_id}/pdf")
 def pdf(
     reporte_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     rep = _get_owned(db, user, reporte_id)
@@ -275,7 +276,7 @@ def pdf(
 @router.delete("/{reporte_id}")
 def eliminar(
     reporte_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     rep = _get_owned(db, user, reporte_id)

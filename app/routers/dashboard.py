@@ -7,14 +7,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import Agenda, Comprobante, EstadoComprobante, Usuario
+from app.permisos import requiere
 from app.schemas import ComprobanteOut, DashboardOut
 from app.services.caja_comprobante import suma_egresos_comprobantes
 from app.services.comprobante_calc import TIPO_LABELS
 
-router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+router = APIRouter(prefix="/api/dashboard", tags=["dashboard"], dependencies=[Depends(requiere("dashboard"))])
 
 
 def _grupos_dashboard(mapa: dict[str, dict]) -> list[dict]:
@@ -68,7 +69,7 @@ def _doc_en_filtro(
 
 @router.get("", response_model=DashboardOut)
 def resumen(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,

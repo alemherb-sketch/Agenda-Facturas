@@ -92,6 +92,13 @@ class Usuario(Base):
     creado_en: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     telegram_chat_id: Mapped[str | None] = mapped_column(String(32))
     notificar_email: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Quien se registra solo es el titular de su cuenta (cuenta_id vacío) y dueño de los datos. Los usuarios que el
+    # titular crea desde el menú Usuarios apuntan a él en cuenta_id: trabajan con los datos del titular y solo entran
+    # a los menús de `permisos`. Ver app/permisos.py.
+    cuenta_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    permisos: Mapped[str | None] = mapped_column(Text)  # lista JSON de menús, p. ej. ["cajas", "gastos"]
+    # Las sesiones iniciadas antes de esto ya no valen (cambiar la contraseña las cierra). UTC sin zona.
+    sesiones_desde: Mapped[datetime | None] = mapped_column(DateTime)
 
     comprobantes: Mapped[list[Comprobante]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
     agendas: Mapped[list[Agenda]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
@@ -113,6 +120,10 @@ class Usuario(Base):
     gastos_externos: Mapped[list[GastoExterno]] = relationship(
         back_populates="usuario", cascade="all, delete-orphan"
     )
+
+    @property
+    def es_titular(self) -> bool:
+        return self.cuenta_id is None
 
 
 class Cliente(Base):

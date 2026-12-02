@@ -77,7 +77,7 @@ class UsuarioLogin(BaseModel):
 
 
 class UsuarioOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    """Quien inició sesión. Si es un usuario de una cuenta, la empresa (RUC, razón social, dirección) es la del titular."""
 
     id: int
     nombre: str
@@ -86,12 +86,54 @@ class UsuarioOut(BaseModel):
     ruc_empresa: str | None = None
     razon_social: str | None = None
     direccion: str | None = None
+    es_titular: bool = True
+    permisos: list[str] = []  # los menús que puede usar; el titular, todos
 
 
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     usuario: UsuarioOut
+
+
+class PermisoOut(BaseModel):
+    clave: str
+    nombre: str
+    descripcion: str
+
+
+class UsuarioCuentaCreate(BaseModel):
+    nombre: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=72)
+    permisos: list[str] = []
+    activo: bool = True
+
+
+class UsuarioCuentaUpdate(BaseModel):
+    """Solo cambia lo que viene: sin `password` conserva la contraseña actual."""
+
+    nombre: str | None = Field(default=None, min_length=2, max_length=120)
+    email: EmailStr | None = None
+    password: str | None = Field(default=None, min_length=6, max_length=72)
+    permisos: list[str] | None = None
+    activo: bool | None = None
+
+
+class UsuarioCuentaOut(BaseModel):
+    id: int
+    nombre: str
+    email: str
+    activo: bool
+    es_titular: bool = False
+    permisos: list[str] = []
+    creado_en: datetime | None = None
+    ultimo_ingreso: datetime | None = None
+
+
+class UsuariosCuentaOut(BaseModel):
+    permisos_disponibles: list[PermisoOut]
+    usuarios: list[UsuarioCuentaOut]  # el titular primero y luego los usuarios que creó
 
 
 class ItemCreate(BaseModel):

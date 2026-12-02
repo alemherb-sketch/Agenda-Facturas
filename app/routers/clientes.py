@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import Cliente, Usuario
+from app.permisos import requiere
 from app.schemas import AdjuntoOut, ClienteCreate, ClienteOut, ClienteUpdate
 from app.services.adjuntos import (
     ENTIDAD_CLIENTE,
@@ -15,7 +16,7 @@ from app.services.adjuntos import (
 )
 from app.services.catalogo import upsert_cliente
 
-router = APIRouter(prefix="/api/clientes", tags=["clientes"])
+router = APIRouter(prefix="/api/clientes", tags=["clientes"], dependencies=[Depends(requiere("clientes"))])
 
 
 def _get_owned(db: Session, user: Usuario, cliente_id: int) -> Cliente:
@@ -39,7 +40,7 @@ def _cliente_out_db(db: Session, item: Cliente) -> ClienteOut:
 
 @router.get("", response_model=list[ClienteOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     q: str | None = None,
     limit: int = Query(200, le=500),
@@ -64,7 +65,7 @@ def listar(
 @router.post("", response_model=ClienteOut, status_code=201)
 def crear(
     payload: ClienteCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     cliente = upsert_cliente(
@@ -87,7 +88,7 @@ def crear(
 def actualizar(
     cliente_id: int,
     payload: ClienteUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     cliente = _get_owned(db, user, cliente_id)
@@ -101,7 +102,7 @@ def actualizar(
 @router.post("/{cliente_id}/adjuntos", response_model=ClienteOut)
 async def subir_adjuntos(
     cliente_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     archivos: list[UploadFile] = File(...),
 ):
@@ -123,7 +124,7 @@ async def subir_adjuntos(
 @router.get("/{cliente_id}/adjuntos", response_model=list[AdjuntoOut])
 def listar_adjuntos_cliente(
     cliente_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     _get_owned(db, user, cliente_id)
@@ -133,7 +134,7 @@ def listar_adjuntos_cliente(
 @router.delete("/{cliente_id}")
 def eliminar(
     cliente_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     cliente = _get_owned(db, user, cliente_id)

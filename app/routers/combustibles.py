@@ -8,9 +8,10 @@ from fastapi.responses import Response
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import MovimientoCombustible, TipoMovimientoCombustible, Usuario
+from app.permisos import requiere
 from app.schemas import (
     AdjuntoOut,
     CombustibleResumenOut,
@@ -29,7 +30,7 @@ from app.services.excel_service import generar_excel_reporte_combustibles
 from app.services.pdf_service import generar_pdf_reporte_combustibles
 
 
-router = APIRouter(prefix="/api/combustibles", tags=["combustibles"])
+router = APIRouter(prefix="/api/combustibles", tags=["combustibles"], dependencies=[Depends(requiere("combustibles"))])
 
 
 def _clean(value: str | None, max_len: int | None = None) -> str | None:
@@ -97,7 +98,7 @@ def _apply_filters(
 
 @router.get("/resumen", response_model=CombustibleResumenOut)
 def resumen(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     tipo: str | None = None,
     q: str | None = None,
@@ -222,7 +223,7 @@ def resumen(
 
 @router.get("/reporte")
 def reporte_pdf(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     tipo: str | None = None,
     q: str | None = None,
@@ -284,7 +285,7 @@ def reporte_pdf(
 
 @router.get("/reporte-excel")
 def reporte_excel(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     tipo: str | None = None,
     q: str | None = None,
@@ -315,7 +316,7 @@ def reporte_excel(
 
 @router.get("", response_model=list[MovimientoCombustibleOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     tipo: str | None = None,
     q: str | None = None,
@@ -340,7 +341,7 @@ def listar(
 @router.post("", response_model=MovimientoCombustibleOut, status_code=201)
 def crear(
     payload: MovimientoCombustibleCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mov = MovimientoCombustible(
@@ -365,7 +366,7 @@ def crear(
 def actualizar(
     movimiento_id: int,
     payload: MovimientoCombustibleUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mov = _get_owned(db, user, movimiento_id)
@@ -388,7 +389,7 @@ def actualizar(
 @router.post("/{movimiento_id}/adjuntos", response_model=MovimientoCombustibleOut)
 async def subir_adjuntos(
     movimiento_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     archivos: list[UploadFile] = File(...),
 ):
@@ -410,7 +411,7 @@ async def subir_adjuntos(
 @router.get("/{movimiento_id}/adjuntos", response_model=list[AdjuntoOut])
 def listar_adjuntos_combustible(
     movimiento_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     _get_owned(db, user, movimiento_id)
@@ -420,7 +421,7 @@ def listar_adjuntos_combustible(
 @router.delete("/{movimiento_id}")
 def eliminar(
     movimiento_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mov = _get_owned(db, user, movimiento_id)

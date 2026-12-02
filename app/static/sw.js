@@ -1,9 +1,9 @@
-const CACHE = "agenda-facturas-v58";
+const CACHE = "agenda-facturas-v59";
 const ASSETS = [
   "/",
-  "/static/css/app.css?v=54",
-  "/static/js/api.js?v=38",
-  "/static/js/app.js?v=65",
+  "/static/css/app.css?v=55",
+  "/static/js/api.js?v=39",
+  "/static/js/app.js?v=66",
   "/static/img/logo-jaelin.png",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",

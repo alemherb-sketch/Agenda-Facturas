@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import Producto, Usuario
+from app.permisos import requiere
 from app.schemas import AdjuntoOut, ProductoCreate, ProductoOut, ProductoUpdate
 from app.services.adjuntos import (
     ENTIDAD_PRODUCTO,
@@ -15,7 +16,7 @@ from app.services.adjuntos import (
 )
 from app.services.catalogo import upsert_producto
 
-router = APIRouter(prefix="/api/productos", tags=["productos"])
+router = APIRouter(prefix="/api/productos", tags=["productos"], dependencies=[Depends(requiere("productos"))])
 
 
 def _get_owned(db: Session, user: Usuario, producto_id: int) -> Producto:
@@ -39,7 +40,7 @@ def _producto_out_db(db: Session, item: Producto) -> ProductoOut:
 
 @router.get("", response_model=list[ProductoOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     q: str | None = None,
     tipo: str | None = None,
@@ -63,7 +64,7 @@ def listar(
 @router.post("", response_model=ProductoOut, status_code=201)
 def crear(
     payload: ProductoCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     producto = upsert_producto(
@@ -85,7 +86,7 @@ def crear(
 def actualizar(
     producto_id: int,
     payload: ProductoUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     producto = _get_owned(db, user, producto_id)
@@ -99,7 +100,7 @@ def actualizar(
 @router.post("/{producto_id}/adjuntos", response_model=ProductoOut)
 async def subir_adjuntos(
     producto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     archivos: list[UploadFile] = File(...),
 ):
@@ -121,7 +122,7 @@ async def subir_adjuntos(
 @router.get("/{producto_id}/adjuntos", response_model=list[AdjuntoOut])
 def listar_adjuntos_producto(
     producto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     _get_owned(db, user, producto_id)
@@ -131,7 +132,7 @@ def listar_adjuntos_producto(
 @router.delete("/{producto_id}")
 def eliminar(
     producto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     producto = _get_owned(db, user, producto_id)

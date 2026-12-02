@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import GastoExterno, Usuario
+from app.permisos import requiere
 from app.schemas import AdjuntoOut, GastoExternoCreate, GastoExternoOut, GastoExternoResumenOut, GastoExternoUpdate
 from app.services.adjuntos import (
     ENTIDAD_GASTO,
@@ -20,7 +21,7 @@ from app.services.adjuntos import (
     map_adjuntos_por_entidad,
 )
 
-router = APIRouter(prefix="/api/gastos-externos", tags=["gastos-externos"])
+router = APIRouter(prefix="/api/gastos-externos", tags=["gastos-externos"], dependencies=[Depends(requiere("gastos"))])
 
 TIPOS_GASTO_EXTERNO = [
     "Peaje",
@@ -121,7 +122,7 @@ def _tipos_del_usuario(db: Session, user: Usuario) -> list[str]:
 
 @router.get("/resumen", response_model=GastoExternoResumenOut)
 def resumen(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     tipo: str | None = None,
     q: str | None = None,
@@ -165,7 +166,7 @@ def resumen(
 
 @router.get("", response_model=list[GastoExternoOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     tipo: str | None = None,
     q: str | None = None,
@@ -183,7 +184,7 @@ def listar(
 @router.post("", response_model=GastoExternoOut, status_code=201)
 def crear(
     payload: GastoExternoCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     gasto = GastoExterno(
@@ -209,7 +210,7 @@ def crear(
 def actualizar(
     gasto_id: int,
     payload: GastoExternoUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     gasto = _get_owned(db, user, gasto_id)
@@ -235,7 +236,7 @@ def actualizar(
 @router.post("/{gasto_id}/adjuntos", response_model=GastoExternoOut)
 async def subir_adjuntos(
     gasto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     archivos: list[UploadFile] = File(...),
 ):
@@ -257,7 +258,7 @@ async def subir_adjuntos(
 @router.delete("/{gasto_id}")
 def eliminar(
     gasto_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     gasto = _get_owned(db, user, gasto_id)

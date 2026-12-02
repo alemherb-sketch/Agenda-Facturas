@@ -9,9 +9,10 @@ from fastapi.responses import Response
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import Caja, Comprobante, MovimientoCaja, TipoMovimientoCaja, Usuario
+from app.permisos import requiere
 from app.schemas import (
     AdjuntoOut,
     CajaCreate,
@@ -33,7 +34,7 @@ from app.services.caja_comprobante import egresos_comprobantes_por_dia, suma_egr
 from app.services.excel_service import generar_excel_reporte_cajas
 from app.services.pdf_service import generar_pdf_reporte_cajas
 
-router = APIRouter(prefix="/api/cajas", tags=["cajas"])
+router = APIRouter(prefix="/api/cajas", tags=["cajas"], dependencies=[Depends(requiere("cajas"))])
 
 
 def _get_caja(db: Session, user: Usuario, caja_id: int) -> Caja:
@@ -199,7 +200,7 @@ def _apply_mov_filters(
 
 @router.get("", response_model=list[CajaOut])
 def listar_cajas(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     activas: bool = True,
 ):
@@ -213,7 +214,7 @@ def listar_cajas(
 @router.post("", response_model=CajaOut, status_code=201)
 def crear_caja(
     payload: CajaCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     nombre = payload.nombre.strip()
@@ -244,7 +245,7 @@ def crear_caja(
 
 @router.get("/dashboard", response_model=CajaDashboardOut)
 def dashboard_cajas(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
@@ -395,7 +396,7 @@ def dashboard_cajas(
 
 @router.get("/reporte")
 def reporte_pdf(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
@@ -490,7 +491,7 @@ def reporte_pdf(
 
 @router.get("/reporte-excel")
 def reporte_excel(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
@@ -533,7 +534,7 @@ def reporte_excel(
 def actualizar_caja(
     caja_id: int,
     payload: CajaUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     caja = _get_caja(db, user, caja_id)
@@ -569,7 +570,7 @@ def actualizar_caja(
 @router.delete("/{caja_id}")
 def eliminar_caja(
     caja_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     permanente: bool = Query(False, description="True = borrar definitiva; False = archivar"),
 ):
@@ -604,7 +605,7 @@ def eliminar_caja(
 
 @router.get("/movimientos", response_model=list[MovimientoCajaOut])
 def listar_movimientos(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     caja_id: int | None = None,
     tipo: str | None = None,
@@ -635,7 +636,7 @@ def listar_movimientos(
 @router.post("/movimientos", response_model=MovimientoCajaOut, status_code=201)
 def crear_movimiento(
     payload: MovimientoCajaCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     caja = _get_caja(db, user, payload.caja_id)
@@ -667,7 +668,7 @@ def crear_movimiento(
 def actualizar_movimiento(
     movimiento_id: int,
     payload: MovimientoCajaUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mov = (
@@ -734,7 +735,7 @@ def actualizar_movimiento(
 @router.post("/movimientos/{movimiento_id}/adjuntos", response_model=MovimientoCajaOut)
 async def subir_adjuntos_movimiento(
     movimiento_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     archivos: list[UploadFile] = File(...),
 ):
@@ -769,7 +770,7 @@ async def subir_adjuntos_movimiento(
 @router.get("/movimientos/{movimiento_id}/adjuntos", response_model=list[AdjuntoOut])
 def listar_adjuntos_movimiento(
     movimiento_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mov = (
@@ -785,7 +786,7 @@ def listar_adjuntos_movimiento(
 @router.delete("/movimientos/{movimiento_id}")
 def eliminar_movimiento(
     movimiento_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     mov = (

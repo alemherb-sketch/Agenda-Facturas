@@ -92,6 +92,18 @@ const API = {
   me() {
     return this.request("/api/auth/me");
   },
+  listUsuarios() {
+    return this.request("/api/usuarios");
+  },
+  createUsuario(body) {
+    return this.request("/api/usuarios", { method: "POST", body: JSON.stringify(body) });
+  },
+  updateUsuario(id, body) {
+    return this.request(`/api/usuarios/${id}`, { method: "PUT", body: JSON.stringify(body) });
+  },
+  deleteUsuario(id) {
+    return this.request(`/api/usuarios/${id}`, { method: "DELETE" });
+  },
   meta() {
     return this.request("/api/meta");
   },

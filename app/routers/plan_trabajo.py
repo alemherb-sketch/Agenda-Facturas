@@ -9,9 +9,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import PlanConvencional, PlanEquipo, Usuario
+from app.permisos import requiere
 from app.schemas import (
     PlanConvencionalIn,
     PlanConvencionalListaOut,
@@ -33,7 +34,7 @@ from app.services.plan_trabajo_datos import (
     catalogo_publico,
 )
 
-router = APIRouter(prefix="/api/plan-trabajo", tags=["plan-trabajo"])
+router = APIRouter(prefix="/api/plan-trabajo", tags=["plan-trabajo"], dependencies=[Depends(requiere("plan_trabajo"))])
 
 _CENTESIMO = Decimal("0.01")
 _MAXIMO = Decimal("9999999.99")
@@ -169,13 +170,13 @@ def _conv_owned(db: Session, user: Usuario, reg_id: int) -> PlanConvencional:
 
 
 @router.get("/catalogo")
-def catalogo(user: Annotated[Usuario, Depends(get_current_user)]):
+def catalogo(user: Annotated[Usuario, Depends(get_cuenta)]):
     return catalogo_publico()
 
 
 @router.get("/convencional", response_model=PlanConvencionalListaOut)
 def listar_convencional(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
@@ -228,7 +229,7 @@ def listar_convencional(
 @router.get("/convencional/{reg_id}", response_model=PlanConvencionalOut)
 def obtener_convencional(
     reg_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     return _out_conv(_conv_owned(db, user, reg_id))
@@ -237,7 +238,7 @@ def obtener_convencional(
 @router.post("/convencional", response_model=PlanConvencionalOut, status_code=201)
 def crear_convencional(
     payload: PlanConvencionalIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     reg = PlanConvencional(usuario_id=user.id)
@@ -252,7 +253,7 @@ def crear_convencional(
 def actualizar_convencional(
     reg_id: int,
     payload: PlanConvencionalIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     reg = _conv_owned(db, user, reg_id)
@@ -265,7 +266,7 @@ def actualizar_convencional(
 @router.delete("/convencional/{reg_id}")
 def eliminar_convencional(
     reg_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     db.delete(_conv_owned(db, user, reg_id))
@@ -303,7 +304,7 @@ def _equipo_owned(db: Session, user: Usuario, reg_id: int) -> PlanEquipo:
 
 @router.get("/equipos", response_model=PlanEquipoListaOut)
 def listar_equipos(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
@@ -339,7 +340,7 @@ def listar_equipos(
 
 @router.get("/equipos/ultimos")
 def ultimos_horometros(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     """Último horómetro final de cada máquina: el inicial del siguiente turno, como en el Excel."""
@@ -363,7 +364,7 @@ def ultimos_horometros(
 @router.post("/equipos", response_model=PlanEquipoOut, status_code=201)
 def crear_equipo(
     payload: PlanEquipoIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     reg = PlanEquipo(usuario_id=user.id)
@@ -378,7 +379,7 @@ def crear_equipo(
 def actualizar_equipo(
     reg_id: int,
     payload: PlanEquipoIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     reg = _equipo_owned(db, user, reg_id)
@@ -391,7 +392,7 @@ def actualizar_equipo(
 @router.delete("/equipos/{reg_id}")
 def eliminar_equipo(
     reg_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     db.delete(_equipo_owned(db, user, reg_id))

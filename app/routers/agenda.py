@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_cuenta
 from app.database import get_db
 from app.models import Agenda, EstadoAgenda, Usuario
+from app.permisos import requiere
 from app.schemas import (
     AdjuntoOut,
     AgendaCreate,
@@ -24,7 +25,7 @@ from app.services.adjuntos import (
 )
 from app.services.pdf_service import generar_pdf_agenda
 
-router = APIRouter(prefix="/api/agenda", tags=["agenda"])
+router = APIRouter(prefix="/api/agenda", tags=["agenda"], dependencies=[Depends(requiere("agenda"))])
 
 
 def _sync_completado(item: Agenda) -> None:
@@ -63,7 +64,7 @@ def _agenda_out_db(db: Session, item: Agenda) -> AgendaOut:
 
 @router.get("", response_model=list[AgendaOut])
 def listar(
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     desde: date | None = None,
     hasta: date | None = None,
@@ -95,7 +96,7 @@ def listar(
 @router.post("", response_model=AgendaOut, status_code=201)
 def crear(
     payload: AgendaCreate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     data = payload.model_dump()
@@ -110,7 +111,7 @@ def crear(
 @router.get("/{agenda_id}", response_model=AgendaOut)
 def obtener(
     agenda_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     return _agenda_out_db(db, _get_owned(db, user, agenda_id))
@@ -120,7 +121,7 @@ def obtener(
 def actualizar(
     agenda_id: int,
     payload: AgendaUpdate,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     item = _get_owned(db, user, agenda_id)
@@ -145,7 +146,7 @@ def actualizar(
 @router.patch("/{agenda_id}/estado", response_model=AgendaOut)
 def cambiar_estado(
     agenda_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     estado: EstadoAgenda = Query(...),
 ):
@@ -161,7 +162,7 @@ def cambiar_estado(
 def reprogramar(
     agenda_id: int,
     payload: AgendaReprogramarIn,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     item = _get_owned(db, user, agenda_id)
@@ -183,7 +184,7 @@ def reprogramar(
 @router.get("/{agenda_id}/pdf")
 def pdf_agenda(
     agenda_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     item = _get_owned(db, user, agenda_id)
@@ -199,7 +200,7 @@ def pdf_agenda(
 @router.post("/{agenda_id}/adjuntos", response_model=AgendaOut)
 async def subir_adjuntos(
     agenda_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
     archivos: list[UploadFile] = File(...),
 ):
@@ -221,7 +222,7 @@ async def subir_adjuntos(
 @router.get("/{agenda_id}/adjuntos", response_model=list[AdjuntoOut])
 def listar_adjuntos_agenda(
     agenda_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     _get_owned(db, user, agenda_id)
@@ -231,7 +232,7 @@ def listar_adjuntos_agenda(
 @router.delete("/{agenda_id}")
 def eliminar(
     agenda_id: int,
-    user: Annotated[Usuario, Depends(get_current_user)],
+    user: Annotated[Usuario, Depends(get_cuenta)],
     db: Annotated[Session, Depends(get_db)],
 ):
     item = _get_owned(db, user, agenda_id)

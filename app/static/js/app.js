@@ -49,7 +49,40 @@
     editingProducto: null,
     filters: { q: "", estado: "", tipo: "", zona: "", fecha_desde: "", fecha_hasta: "" },
     filtersDash: { cliente: "", estado: "", tipo: "", zona: "", fecha_desde: "", fecha_hasta: "" },
+    usuariosCuenta: null,
   };
+
+  /* ---------- Permisos ---------- */
+  // Menú (permiso) que abre cada página. El titular de la cuenta entra a todo; a los demás usuarios les llega la
+  // lista en state.user.permisos. Ocultar páginas y botones es solo comodidad: el servidor vuelve a exigir el
+  // permiso en cada petición (app/permisos.py).
+  const MENU_DE_RUTA = {
+    dashboard: "dashboard",
+    comprobantes: "comprobantes",
+    nuevo: "comprobantes",
+    clientes: "clientes",
+    contactos: "contactos",
+    productos: "productos",
+    cajas: "cajas",
+    combustibles: "combustibles",
+    gastos: "gastos",
+    reportes: "reportes",
+    reporte: "reportes",
+    mantenimientos: "mantenimientos",
+    mantenimiento: "mantenimientos",
+    plan: "plan_trabajo",
+    "plan-labor": "plan_trabajo",
+    agenda: "agenda",
+  };
+  const ORDEN_INICIO = ["dashboard", "comprobantes", "clientes", "contactos", "productos", "cajas", "combustibles", "gastos", "reportes", "mantenimientos", "plan", "agenda"];
+  const puede = (menu) => !!state.user && (!!state.user.es_titular || (state.user.permisos || []).includes(menu));
+  const puedeRuta = (route) => {
+    if (route === "usuarios") return !!state.user?.es_titular; // solo el titular administra usuarios
+    if (route === "recordatorios") return true; // Avisos: los avisos de cada usuario
+    return route in MENU_DE_RUTA && puede(MENU_DE_RUTA[route]);
+  };
+  // La primera página que este usuario puede abrir: a donde se le lleva si pide una que no puede
+  const rutaInicial = () => ORDEN_INICIO.find(puedeRuta) || "recordatorios";
 
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -594,7 +627,7 @@
           </aside>
           <main class="content">${html}</main>
         </div>
-        <nav class="mobile-nav" aria-label="Navegación principal">
+        <nav class="mobile-nav" aria-label="Navegación principal" style="--mobile-cols:${mobileNavItems().length + 1}">
           ${mobileNavHtml()}
         </nav>
         <div class="mobile-more" id="mobile-more" hidden>
@@ -625,6 +658,7 @@
       phone: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 3.8c.5-.5 1.3-.6 1.9-.2l2 1.3c.6.4.8 1.2.5 1.8l-.9 1.8a1.4 1.4 0 0 0 .3 1.6l2.9 2.9c.4.4 1 .5 1.6.3l1.8-.9c.6-.3 1.4-.1 1.8.5l1.3 2c.4.6.3 1.4-.2 1.9l-1.2 1.2c-.6.6-1.5.9-2.4.7-2.2-.4-4.7-1.9-7.3-4.5S5.4 10.2 5 8c-.2-.9.1-1.8.7-2.4L8.2 3.8Z"/></svg>`,
       wrench: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 3.2a5.6 5.6 0 0 0-5.5 7.1L3.6 15.9a2.1 2.1 0 0 0 0 3l1.5 1.5a2.1 2.1 0 0 0 3 0l5.6-5.6a5.6 5.6 0 0 0 7.1-5.5c0-.6-.1-1.2-.3-1.7l-3.3 3.3-2.9-.6-.6-2.9 3.3-3.3c-.5-.2-1.1-.3-1.7-.3ZM6.4 18.6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>`,
       helmet: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16.5h18v2H3v-2Zm2-1.2c0-3.6 2.6-6.6 6-7.3V6.5h2V8c3.4.7 6 3.7 6 7.3H5Z"/></svg>`,
+      lock: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a4.5 4.5 0 0 0-4.5 4.5v2.5H6.5A1.5 1.5 0 0 0 5 11v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20v-9a1.5 1.5 0 0 0-1.5-1.5h-1V7A4.5 4.5 0 0 0 12 2.5Zm-2.7 4.5a2.7 2.7 0 0 1 5.4 0v2.5H9.3V7Zm2.7 6.2a1.6 1.6 0 0 1 .9 2.9V18h-1.8v-1.9a1.6 1.6 0 0 1 .9-2.9Z"/></svg>`,
     };
     return icons[name] || "";
   }
@@ -633,14 +667,19 @@
   const RUTAS_HIJAS = { reportes: ["reporte"], mantenimientos: ["mantenimiento"], plan: ["plan-labor"] };
   const navActiva = (route) => state.route === route || (RUTAS_HIJAS[route] || []).includes(state.route);
 
-  function mobileNavHtml() {
-    const moreActive = ["clientes", "productos", "cajas", "combustibles", "gastos", "reportes", "reporte", "mantenimientos", "mantenimiento", "plan", "plan-labor", "contactos", "recordatorios"].includes(state.route);
-    const items = [
+  // Los botones fijos de abajo en el celular que este usuario puede abrir; el resto va en «Más»
+  function mobileNavItems() {
+    return [
       ["dashboard", "home", "Inicio"],
       ["comprobantes", "docs", "Docs"],
       ["nuevo", "plus", "Nuevo", true],
       ["agenda", "agenda", "Agenda"],
-    ];
+    ].filter(([route]) => puedeRuta(route));
+  }
+
+  function mobileNavHtml() {
+    const moreActive = ["clientes", "productos", "cajas", "combustibles", "gastos", "reportes", "reporte", "mantenimientos", "mantenimiento", "plan", "plan-labor", "contactos", "recordatorios", "usuarios"].includes(state.route);
+    const items = mobileNavItems();
     const buttons = items
       .map(([route, ico, label, primary]) => {
         const active = state.route === route ? "active" : "";
@@ -663,7 +702,8 @@
       ["mantenimientos", "wrench", "Reporte mantenimiento"],
       ["plan", "helmet", "Plan trabajo"],
       ["recordatorios", "bell", "Avisos"],
-    ];
+      ["usuarios", "lock", "Usuarios"],
+    ].filter(([route]) => puedeRuta(route));
     return items
       .map(
         ([route, ico, label]) =>
@@ -689,7 +729,8 @@
       ["nuevo", "＋", "Nuevo"],
       ["agenda", "📅", "Agenda"],
       ["recordatorios", "⏰", "Avisos"],
-    ];
+      ["usuarios", "🔐", "Usuarios"],
+    ].filter(([route]) => puedeRuta(route));
     return items
       .map(
         ([route, ico, label]) => `<button class="nav-btn ${navActiva(route) ? "active" : ""}" data-route="${route}">
@@ -2134,8 +2175,8 @@
                       ${wa ? `<a class="btn btn-secondary btn-sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
                       ${adjuntoBtnHtml(c.id, c.adjuntos, "adjuntos-ct")}
                       <button class="btn btn-secondary btn-sm" data-ct-cliente="${c.id}">A cliente</button>
-                      <button class="btn btn-secondary btn-sm" data-ct-factura="${c.id}">Comprobante</button>
-                      <button class="btn btn-secondary btn-sm" data-ct-agenda="${c.id}">Agendar</button>
+                      ${puede("comprobantes") ? `<button class="btn btn-secondary btn-sm" data-ct-factura="${c.id}">Comprobante</button>` : ""}
+                      ${puede("agenda") ? `<button class="btn btn-secondary btn-sm" data-ct-agenda="${c.id}">Agendar</button>` : ""}
                       <button class="btn btn-ghost btn-sm" data-ct-edit="${c.id}">Editar</button>
                       <button class="btn btn-danger btn-sm" data-ct-del="${c.id}">Eliminar</button>
                     </div>
@@ -3276,8 +3317,9 @@
 
   async function viewRecordatorios() {
     state.notifs = await API.listNotificaciones();
-    const pendientes = await API.listComprobantes({ estado: "no_pagado" });
-    const agendas = await API.listAgenda({ pendientes: "true" });
+    // Los pendientes de pago y la agenda salen de sus menús: solo se piden (y se muestran) a quien los tiene
+    const pendientes = puede("comprobantes") ? await API.listComprobantes({ estado: "no_pagado" }) : null;
+    const agendas = puede("agenda") ? await API.listAgenda({ pendientes: "true" }) : null;
     let prefs = { telegram_chat_id: "", notificar_email: true };
     try {
       prefs = await API.obtenerPreferencias();
@@ -3337,13 +3379,13 @@
         </label>
       </div>
       <div class="grid-stats">
-        <div class="stat warn"><label>Docs. no pagados</label><strong>${pendientes.length}</strong></div>
-        <div class="stat"><label>Agendas próximas</label><strong>${agendas.length}</strong></div>
+        ${pendientes ? `<div class="stat warn"><label>Docs. no pagados</label><strong>${pendientes.length}</strong></div>` : ""}
+        ${agendas ? `<div class="stat"><label>Agendas próximas</label><strong>${agendas.length}</strong></div>` : ""}
         <div class="stat"><label>Notificaciones</label><strong>${state.notifs.length}</strong></div>
         <div class="stat ok"><label>No leídas</label><strong>${state.notifs.filter((n) => !n.leida).length}</strong></div>
       </div>
       <div class="charts">
-        <div class="panel">
+        ${pendientes ? `<div class="panel">
           <h3>Documentos pendientes de pago</h3>
           ${
             pendientes.length
@@ -3361,8 +3403,8 @@
               </tbody></table></div>`
               : `<div class="empty"><p>No hay documentos pendientes 🎉</p></div>`
           }
-        </div>
-        <div class="panel">
+        </div>` : ""}
+        ${agendas ? `<div class="panel">
           <h3>Agendas pendientes</h3>
           ${
             agendas.length
@@ -3376,7 +3418,7 @@
                   .join("")
               : `<div class="empty"><p>Sin agendas pendientes</p></div>`
           }
-        </div>
+        </div>` : ""}
       </div>`;
   }
 
@@ -3759,7 +3801,11 @@
 
   /* ---------- Bind per view ---------- */
   function bindView() {
-    $$("[data-go]").forEach((b) => b.addEventListener("click", () => navigate(b.dataset.go)));
+    // Los botones que llevan a otra página solo quedan para quien puede abrirla
+    $$("[data-go]").forEach((b) => {
+      if (!puedeRuta(b.dataset.go)) return b.remove();
+      b.addEventListener("click", () => navigate(b.dataset.go));
+    });
     if (state.route === "dashboard") {
       const aplicarDash = () => {
         state.filtersDash = {
@@ -4290,6 +4336,7 @@
     if (state.route === "mantenimiento") bindMantenimientoForm();
     if (state.route === "plan") bindPlan();
     if (state.route === "plan-labor") bindPlanLabor();
+    if (state.route === "usuarios") bindUsuarios();
 
     if (state.route === "gastos") {
       $("#btn-new-gasto")?.addEventListener("click", () => openGastoModal());
@@ -7074,6 +7121,231 @@
     });
   }
 
+  /* ---------- Usuarios y permisos ---------- */
+  // Solo el titular de la cuenta llega aquí (puedeRuta). Los usuarios que crea trabajan con los datos de la
+  // cuenta y solo entran a los menús que se marcan.
+  async function viewUsuarios() {
+    state.usuariosCuenta = await API.listUsuarios();
+    const { usuarios, permisos_disponibles: menus } = state.usuariosCuenta;
+    const nombreMenu = Object.fromEntries(menus.map((m) => [m.clave, m.nombre]));
+    const fila = (u) => {
+      const menusHtml = u.es_titular
+        ? `<span class="badge titular">Acceso completo</span>`
+        : u.permisos.length
+          ? `<div class="perm-chips">${u.permisos.map((p) => `<span class="badge perm-chip">${escapeHtml(nombreMenu[p] || p)}</span>`).join("")}</div>`
+          : `<span style="color:var(--muted)">Ningún menú (solo Avisos)</span>`;
+      const acciones = u.es_titular
+        ? `<span style="color:var(--muted);font-size:.8rem">Tú</span>`
+        : `${iconBtn(`data-usr-edit="${u.id}"`, "Editar", "edit")}${iconBtn(`data-usr-del="${u.id}"`, "Eliminar", "delete", "btn-danger")}`;
+      return `<tr>
+        <td><strong>${escapeHtml(u.nombre)}</strong>${u.es_titular ? ` <span class="badge titular">Titular</span>` : ""}<br><span style="color:var(--muted);font-size:.8rem">${escapeHtml(u.email)}</span></td>
+        <td>${menusHtml}</td>
+        <td>${u.ultimo_ingreso ? fmtDateTime(u.ultimo_ingreso) : `<span style="color:var(--muted)">Nunca</span>`}</td>
+        <td><span class="badge ${u.activo ? "activo" : "inactivo"}">${u.activo ? "Activo" : "Inactivo"}</span></td>
+        <td class="actions">${acciones}</td>
+      </tr>`;
+    };
+    return `
+      <div class="page-head">
+        <div>
+          <h1>Usuarios</h1>
+          <p>Crea el correo y la contraseña de cada persona de tu equipo y marca los menús a los que puede entrar. Todos trabajan con los datos de tu cuenta.</p>
+        </div>
+        <button class="btn btn-primary" id="btn-new-usuario">＋ Nuevo usuario</button>
+      </div>
+      <div class="panel" style="padding:0;overflow:hidden">
+        <div class="table-wrap"><table>
+          <thead><tr><th>Usuario</th><th>Menús</th><th>Último ingreso</th><th>Estado</th><th class="col-actions">Acciones</th></tr></thead>
+          <tbody>${usuarios.map(fila).join("")}</tbody>
+        </table></div>
+        ${usuarios.length === 1 ? `<div class="empty"><strong>Aún no creaste usuarios</strong>Pulsa «Nuevo usuario» para darle acceso a alguien de tu equipo.</div>` : ""}
+      </div>
+      <div class="modal-backdrop" id="modal-usuario"></div>`;
+  }
+
+  // Sin 0/O/1/l/I para que se pueda dictar sin confundirse
+  function claveAleatoria(largo = 10) {
+    const letras = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    return [...crypto.getRandomValues(new Uint8Array(largo))].map((b) => letras[b % letras.length]).join("");
+  }
+
+  function openUsuarioModal(usuario = null) {
+    const modal = $("#modal-usuario");
+    if (!modal) return;
+    const menus = state.usuariosCuenta?.permisos_disponibles || [];
+    const marcados = new Set(usuario?.permisos || []);
+    const cerrar = () => modal.classList.remove("open");
+    modal.classList.add("open");
+    modal.innerHTML = `
+      <div class="modal">
+        <div class="modal-head">
+          <h2>${usuario ? "Editar usuario" : "Nuevo usuario"}</h2>
+          <button class="btn btn-ghost btn-sm" id="close-usr" type="button">Cerrar</button>
+        </div>
+        <form id="form-usuario" class="form-grid" autocomplete="off">
+          <div class="field full">
+            <label for="usr-nombre">Nombre completo</label>
+            <input id="usr-nombre" name="nombre" required minlength="2" maxlength="120" autocomplete="off" value="${escapeHtml(usuario?.nombre || "")}" placeholder="Ej. Luis Ramos" />
+          </div>
+          <div class="field full">
+            <label for="usr-email">Correo electrónico (con el que ingresa)</label>
+            <input id="usr-email" name="email" type="email" required maxlength="180" autocomplete="off" value="${escapeHtml(usuario?.email || "")}" placeholder="luis@correo.com" />
+            ${usuario ? `<small class="field-hint">Si lo cambias, su sesión abierta se cierra.</small>` : ""}
+          </div>
+          <div class="field full">
+            <label for="usr-pass">${usuario ? "Contraseña nueva (opcional)" : "Contraseña"}</label>
+            <div class="pass-row">
+              <input id="usr-pass" name="password" type="password" minlength="6" maxlength="72" autocomplete="new-password" ${usuario ? "" : "required"} placeholder="Mínimo 6 caracteres" />
+              <button type="button" class="btn btn-secondary" id="usr-ver">Mostrar</button>
+              <button type="button" class="btn btn-secondary" id="usr-gen">Generar</button>
+            </div>
+            <small class="field-hint">${usuario ? "Déjala vacía para conservar la actual. Si la cambias, se cierran sus sesiones abiertas." : "Anótala para dársela: después no se puede volver a ver."}</small>
+          </div>
+          <div class="full perm-box">
+            <div class="perm-head">
+              <div>
+                <strong>Menús a los que puede entrar</strong>
+                <small class="field-hint" style="margin-top:.15rem">Avisos lo usan todos. Administrar usuarios es solo del titular.</small>
+              </div>
+              <div class="perm-tools">
+                <button type="button" class="btn btn-ghost btn-sm" id="usr-todos">Marcar todos</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="usr-ninguno">Quitar todos</button>
+              </div>
+            </div>
+            <div class="perm-grid">
+              ${menus
+                .map(
+                  (m) => `<label class="perm-opt">
+                    <input type="checkbox" name="permiso" value="${escapeHtml(m.clave)}" ${marcados.has(m.clave) ? "checked" : ""} />
+                    <span><strong>${escapeHtml(m.nombre)}</strong><small>${escapeHtml(m.descripcion)}</small></span>
+                  </label>`
+                )
+                .join("")}
+            </div>
+          </div>
+          <div class="full">
+            <label class="perm-opt">
+              <input type="checkbox" name="activo" ${usuario && !usuario.activo ? "" : "checked"} />
+              <span><strong>Puede ingresar</strong><small>Desmárcalo para quitarle el acceso sin borrarlo.</small></span>
+            </label>
+          </div>
+          <div class="field full">
+            <button class="btn btn-primary" type="submit">${usuario ? "Guardar cambios" : "Crear usuario"}</button>
+          </div>
+        </form>
+      </div>`;
+    const form = $("#form-usuario", modal);
+    $("#close-usr", modal).onclick = cerrar;
+    modal.onclick = (e) => {
+      if (e.target === modal) cerrar();
+    };
+    const pass = $("#usr-pass", modal);
+    $("#usr-ver", modal).onclick = (e) => {
+      const ver = pass.type === "password";
+      pass.type = ver ? "text" : "password";
+      e.currentTarget.textContent = ver ? "Ocultar" : "Mostrar";
+    };
+    $("#usr-gen", modal).onclick = () => {
+      pass.value = claveAleatoria();
+      pass.type = "text"; // se muestra para poder anotarla
+      $("#usr-ver", modal).textContent = "Ocultar";
+    };
+    const marcar = (valor) => $$('input[name="permiso"]', form).forEach((i) => (i.checked = valor));
+    $("#usr-todos", modal).onclick = () => marcar(true);
+    $("#usr-ninguno", modal).onclick = () => marcar(false);
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const body = {
+        nombre: form.nombre.value.trim(),
+        email: form.email.value.trim(),
+        permisos: $$('input[name="permiso"]:checked', form).map((i) => i.value),
+        activo: form.activo.checked,
+      };
+      const clave = pass.value;
+      if (clave) body.password = clave;
+      const boton = $('button[type="submit"]', form);
+      boton.disabled = true;
+      try {
+        if (usuario) {
+          await API.updateUsuario(usuario.id, body);
+          toast("Usuario actualizado");
+          cerrar();
+          renderApp();
+        } else {
+          const creado = await API.createUsuario(body);
+          mostrarCredenciales(modal, creado, clave);
+        }
+      } catch (ex) {
+        toast(ex.message);
+        boton.disabled = false;
+      }
+    };
+  }
+
+  // Tras crear un usuario: los datos para entregarle. La contraseña no se vuelve a mostrar nunca.
+  function mostrarCredenciales(modal, usuario, clave) {
+    const texto = `Ingreso a ${state.meta?.nombre || "Agenda Facturas"}: ${location.origin}\nCorreo: ${usuario.email}\nContraseña: ${clave}`;
+    const cerrar = () => {
+      modal.classList.remove("open");
+      renderApp();
+    };
+    modal.innerHTML = `
+      <div class="modal">
+        <div class="modal-head">
+          <h2>Usuario creado</h2>
+          <button class="btn btn-ghost btn-sm" id="close-cred" type="button">Cerrar</button>
+        </div>
+        <p style="margin:0 0 .8rem;color:var(--muted)">Entrégale estos datos a <strong>${escapeHtml(usuario.nombre)}</strong>. La contraseña no se vuelve a mostrar.</p>
+        <div class="cred-box">
+          <div><span>Dirección</span><strong>${escapeHtml(location.origin)}</strong></div>
+          <div><span>Correo</span><strong>${escapeHtml(usuario.email)}</strong></div>
+          <div><span>Contraseña</span><strong>${escapeHtml(clave)}</strong></div>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
+          <button class="btn btn-secondary" id="copiar-cred" type="button">Copiar datos</button>
+          <button class="btn btn-primary" id="listo-cred" type="button">Listo</button>
+        </div>
+      </div>`;
+    $("#close-cred", modal).onclick = cerrar;
+    $("#listo-cred", modal).onclick = cerrar;
+    modal.onclick = (e) => {
+      if (e.target === modal) cerrar();
+    };
+    $("#copiar-cred", modal).onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(texto);
+        toast("Datos copiados");
+      } catch (_) {
+        toast("No se pudo copiar. Anótalos desde la pantalla.");
+      }
+    };
+  }
+
+  function bindUsuarios() {
+    $("#btn-new-usuario")?.addEventListener("click", () => openUsuarioModal());
+    const buscar = (id) => state.usuariosCuenta?.usuarios.find((u) => u.id === Number(id));
+    $$("[data-usr-edit]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const u = buscar(b.dataset.usrEdit);
+        if (u) openUsuarioModal(u);
+      })
+    );
+    $$("[data-usr-del]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const u = buscar(b.dataset.usrDel);
+        if (!u || !confirm(`¿Eliminar a ${u.nombre}? Ya no podrá ingresar. Los datos de tu cuenta no se borran.`)) return;
+        try {
+          await API.deleteUsuario(u.id);
+          toast("Usuario eliminado");
+          renderApp();
+        } catch (ex) {
+          toast(ex.message);
+        }
+      })
+    );
+  }
+
   /* ---------- Render ---------- */
   let renderSeq = 0;
   // Página que está en pantalla (ruta y parámetros). Al pasar a otra se sube al inicio; al volver
@@ -7099,8 +7371,11 @@
   async function renderApp() {
     if (!state.user) return renderAuth();
     const seq = ++renderSeq;
+    const { route: pedida, params } = parseHash();
+    // Una página a la que este usuario no tiene acceso (o que no existe) lo lleva a la primera que sí puede abrir
+    const route = puedeRuta(pedida) ? pedida : rutaInicial();
+    if (route !== pedida) history.replaceState(null, "", `#/${route}`);
     const pagina = location.hash || "#/dashboard";
-    const { route, params } = parseHash();
     state.route = route;
 
     if (route !== "nuevo") {
@@ -7141,6 +7416,7 @@
           // Modal se abre tras bindView si venimos de contactos
         }
       } else if (state.route === "recordatorios") html = await viewRecordatorios();
+      else if (state.route === "usuarios") html = await viewUsuarios();
       else html = await viewDashboard();
     } catch (ex) {
       html = `<div class="panel empty"><strong>Error</strong>${escapeHtml(ex.message)}</div>`;

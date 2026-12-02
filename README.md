@@ -58,6 +58,25 @@ GET https://tu-app.up.railway.app/api/cron/recordatorios?secret=TU_CRON_SECRET
 
 Variable de entorno opcional: `CRON_SECRET`.
 
+## Usuarios y permisos
+
+Quien se registra es el **titular** de su cuenta: ve todo y es el único que administra usuarios. En el menú
+**Usuarios** crea las credenciales (correo y contraseña) de su equipo y marca a qué menús puede entrar cada uno
+(Dashboard, Comprobantes, Clientes, Agenda tel., Productos, Cajas, Combustibles, Gasto externo, Reportes, Reporte
+mantenimiento, Plan trabajo y Agenda).
+
+- Los usuarios creados **trabajan con los datos del titular** (sus comprobantes, cajas, clientes…); no tienen datos
+  propios. Los Avisos sí son de cada persona.
+- El permiso es **por menú**: da acceso a todo lo que hace esa pantalla. Lo exige el servidor en cada ruta de la API
+  (`dependencies=[Depends(requiere("cajas"))]` en cada router de `app/routers/`), no solo el menú de la pantalla. Un
+  router nuevo debe llevarlo: `tests/test_usuarios.py` falla si una ruta de `/api` queda abierta a un usuario sin menús.
+- Entre menús solo se comparten las listas que un formulario necesita (`LECTURAS_CRUZADAS` en `app/permisos.py`): quien
+  emite comprobantes lee clientes y productos para autocompletar, pero no los administra.
+- Desactivar o eliminar a un usuario le corta el acceso al instante; cambiarle la contraseña o el correo cierra sus
+  sesiones abiertas. Si se desactiva al titular, su equipo tampoco entra.
+- El límite de cuentas activas que fija el panel de ERPGEST cuenta también a estos usuarios.
+- Las columnas nuevas de `usuarios` (`cuenta_id`, `permisos`, `sesiones_desde`) se agregan solas al arrancar.
+
 ## Conector del panel de ERPGEST (el proveedor)
 
 `app/panel_erpgest.py` recibe en `/erpgest-conector/v1/` las órdenes firmadas (Ed25519) del panel de ERPGEST
